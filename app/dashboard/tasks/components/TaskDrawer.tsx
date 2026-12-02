@@ -79,7 +79,7 @@ export default function TaskDrawer({ taskId, ctx, onClose, onChanged }: Props) {
       await load();
       onChanged();
       // Urgent priority / reassign / reopen may have auto-paused the assignee's running task.
-      const note = autoPausedNote(res?.autoPaused);
+      const note = autoPausedNote(res?.autoPaused) + (res?.alertNote ? `. ${res.alertNote}` : "");
       if (okMsg || note) ctx.notify(`${okMsg || "Ho gaya."}${note}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setConflict(true);

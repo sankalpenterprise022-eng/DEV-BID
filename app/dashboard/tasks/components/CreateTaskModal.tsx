@@ -71,7 +71,7 @@ export default function CreateTaskModal({ ctx, onClose, onCreated }: Props) {
     setSaving(true);
     try {
       const who = staff ? { assignee: ctx.me } : mode === "department" ? { departmentId } : { assignees };
-      const res = await api<{ warning?: string; count?: number; autoPaused?: { taskNo: string; assignee: string }[] }>("/api/tasks", ctx.me, {
+      const res = await api<{ warning?: string; count?: number; autoPaused?: { taskNo: string; assignee: string }[]; alertNote?: string }>("/api/tasks", ctx.me, {
         method: "POST",
         body: {
           title, description, ...who, priority, category, watchers, requiresVerification,
@@ -80,7 +80,7 @@ export default function CreateTaskModal({ ctx, onClose, onCreated }: Props) {
         },
       });
       const made = (res.count ?? 1) > 1 ? `${res.count} tasks ban gaye (har ek ka alag)` : "Task ban gaya";
-      ctx.notify(`${res.warning ? `${made}. ${res.warning}` : made}${autoPausedNote(res.autoPaused)}`);
+      ctx.notify(`${res.warning ? `${made}. ${res.warning}` : made}${autoPausedNote(res.autoPaused)}${res.alertNote ? `. ${res.alertNote}` : ""}`);
       onCreated();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Task nahi bana");

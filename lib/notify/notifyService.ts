@@ -3,7 +3,7 @@ import PushSubscription from "@/models/PushSubscription";
 import { TaskActor, TaskError } from "@/lib/tasks/permissions";
 import { pushConfigured, sendPush, vapidPublicKey } from "./push";
 import { getTaskSettings } from "./workHours";
-import { ensureNotifyIndexes } from "./taskAlerts";
+import { ensureNotifyIndexes, sendMissedAlerts } from "./taskAlerts";
 
 // Alerts page logic (routes stay thin: getActor() -> one function here).
 
@@ -69,11 +69,14 @@ export async function subscribePush(actor: TaskActor, body: any, userAgent: stri
   if (!p256dh || !auth || p256dh.length > 200 || auth.length > 100) throw new TaskError(400, "Push subscription sahi nahi hai");
   await ensureNotifyIndexes();
   // Same device, different login -> the device moves to the new user.
+  const before: any = await PushSubscription.findOne({ endpoint }, { username: 1 }).lean();
   await PushSubscription.updateOne(
     { endpoint },
     { $set: { username: actor.username, keys: { p256dh, auth }, userAgent: userAgent.slice(0, 300) } },
     { upsert: true }
   );
+  // Only when the device is new for this person, not on every page load.
+  if (before?.username !== actor.username) await sendMissedAlerts(actor.username);
   return { ok: true, devices: await PushSubscription.countDocuments({ username: actor.username }) };
 }
 

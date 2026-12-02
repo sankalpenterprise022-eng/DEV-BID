@@ -7,7 +7,7 @@ import { istDateKey, istDateTime, istDayBounds } from "@/lib/tasks/ist";
 import { isHardcodedAdmin } from "@/lib/auth/session";
 import { usersCollection } from "@/lib/tasks/permissions";
 import { notify, notifyMany } from "./index";
-import { claimReminder, dueText, managerOf, markReminded, taskUrl } from "./taskAlerts";
+import { claimReminder, dueText, managerOf, markReminded, releaseReminder, taskUrl } from "./taskAlerts";
 import { getTaskSettings, isWorkTime, isWorkingDayNow, istMinutes } from "./workHours";
 
 // The 5-minute cron tick (POST /api/cron/tick). Every step is idempotent via
@@ -65,12 +65,14 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
     }).limit(BATCH).lean();
     for (const t of list) {
       if (!allowed(t)) continue;
-      if (!(await claimReminder(`new:${t._id}:${t.assignee}`, { kind: "NEW", taskId: t._id, to: [t.assignee] }))) continue;
-      await notify(t.assignee, {
+      const key = `new:${t._id}:${t.assignee}`;
+      if (!(await claimReminder(key, { kind: "NEW", taskId: t._id, to: [t.assignee] }))) continue;
+      const sent = await notify(t.assignee, {
         title: `${t.priority === "URGENT" ? "🚨" : "🆕"} Naya task: ${t.title}`,
         body: `${t.taskNo} · ${t.assignedBy} ne diya · Due ${dueText(t.dueAt)}`,
         url: taskUrl(t), tag: `task-${t._id}`, urgent: t.priority === "URGENT",
       });
+      if (!sent.push.sent) { await releaseReminder(key); continue; } // no device yet - try again later
       await markReminded(t._id);
       r.newTask++;
     }

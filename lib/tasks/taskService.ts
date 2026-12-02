@@ -3,7 +3,7 @@ import Task from "@/models/Task";
 import TaskActivity from "@/models/TaskActivity";
 import { generateTaskNo } from "./taskNumber";
 import { assertDepartmentIds } from "./orgService";
-import { notifyNewTask, notifyUrgent } from "@/lib/notify/taskAlerts";
+import { alertNote, notifyNewTask, notifyUrgent } from "@/lib/notify/taskAlerts";
 import { istDayBounds } from "./ist";
 import {
   TaskActor, TaskError, canAssignTo, canViewTask, getTaskRole, isManagerOrAdmin, usersCollection, visibilityFilter,
@@ -261,7 +261,7 @@ export async function createTask(actor: TaskActor, body: any) {
   const autoPaused: AutoPaused[] = [];
   if (priority === "URGENT") for (const t of created) autoPaused.push(...(await pauseForUrgent(t, actor.username)));
   else await Promise.all(created.map((t) => notifyNewTask(t, actor.username)));
-  return { task: created[0], tasks: created, count: created.length, autoPaused, ...(warning ? { warning } : {}) };
+  return { task: created[0], tasks: created, count: created.length, autoPaused, alertNote: await alertNote(created.map((t) => t.assignee), actor.username, priority), ...(warning ? { warning } : {}) };
 }
 
 /* --------------------------------------------------------------------- list */
@@ -630,7 +630,8 @@ export async function assignTask(actor: TaskActor, id: string, body: any) {
   const updated = await applyUpdate(task, { assignee, watchers });
   await logActivity(task._id, actor.username, "REASSIGNED", `${task.assignee} → ${assignee}${note ? `: ${note}` : ""}`, task.assignee, assignee);
   if (updated.priority !== "URGENT") await notifyNewTask(updated, actor.username);
-  return { task: updated, autoPaused: await pauseForUrgent(updated, actor.username) };
+  const autoPaused = await pauseForUrgent(updated, actor.username);
+  return { task: updated, autoPaused, alertNote: await alertNote([assignee], actor.username, updated.priority) };
 }
 
 /* ----------------------------------------------------- verify/reject/reopen */

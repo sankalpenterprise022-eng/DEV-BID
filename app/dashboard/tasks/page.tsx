@@ -183,17 +183,21 @@ export default function TasksPage() {
     const ids = [...selected];
     if (ids.length > BULK_MAX) return notify(`Ek baar mein max ${BULK_MAX} tasks`, "err");
     let ok = 0;
+    let alertNote = "";
     const failed: string[] = [];
     for (const id of ids) {
       try {
-        if (kind === "assign") await api(`/api/tasks/${id}/assign`, me, { method: "POST", body: { assignee: value } });
+        if (kind === "assign") {
+          const res = await api<{ alertNote?: string }>(`/api/tasks/${id}/assign`, me, { method: "POST", body: { assignee: value } });
+          alertNote = res.alertNote || alertNote;
+        }
         else await api(`/api/tasks/${id}`, me, { method: "PATCH", body: { priority: value } });
         ok++;
       } catch (e) {
         failed.push(e instanceof ApiError ? e.message : "error");
       }
     }
-    notify(`${ok} updated${failed.length ? `, ${failed.length} fail (${failed[0]})` : ""}`, failed.length ? "err" : "ok");
+    notify(`${ok} updated${failed.length ? `, ${failed.length} fail (${failed[0]})` : ""}${alertNote ? `. ${alertNote}` : ""}`, failed.length ? "err" : "ok");
     setSelected(new Set());
     refreshAll();
   }

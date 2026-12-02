@@ -47,7 +47,7 @@ export async function sendPush(username: string, payload: PushPayload): Promise<
         await sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } },
           body,
-          { vapidDetails: vapidDetails(), TTL: 24 * 60 * 60, urgency: payload.urgent ? "high" : "normal", timeout: 10_000 }
+          { vapidDetails: vapidDetails(), TTL: 24 * 60 * 60, urgency: "high", timeout: 10_000 }
         );
         out.sent++;
         PushSubscription.updateOne({ _id: s._id }, { $set: { lastOkAt: new Date() } }).catch(() => {});
