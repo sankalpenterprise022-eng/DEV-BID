@@ -3,7 +3,7 @@ import Task from "@/models/Task";
 import TaskActivity from "@/models/TaskActivity";
 import { generateTaskNo } from "./taskNumber";
 import { assertDepartmentIds } from "./orgService";
-import { alertNote, notifyNewTask, notifyUrgent } from "@/lib/notify/taskAlerts";
+import { alertNote, notifyNewTask, notifyTaskEvent, notifyUrgent } from "@/lib/notify/taskAlerts";
 import { istDayBounds } from "./ist";
 import {
   TaskActor, TaskError, canAssignTo, canViewTask, getTaskRole, isManagerOrAdmin, usersCollection, visibilityFilter,
@@ -608,6 +608,7 @@ export async function changeStatus(actor: TaskActor, id: string, body: any) {
 
   const updated = await applyUpdate(task, set, unset);
   for (const a of acts) await logActivity(task._id, actor.username, a.type, a.text, a.from, a.to);
+  if (to === "DONE") await notifyTaskEvent(updated, actor.username, "DONE");
   return { task: updated };
 }
 
@@ -654,6 +655,7 @@ export async function rejectTask(actor: TaskActor, id: string, body: any) {
   // Back to IN_PROGRESS = the rework clock starts again.
   const updated = await applyUpdate(task, { status: "IN_PROGRESS", ...openSession(task, new Date()) }, ["completedAt"]);
   await logActivity(task._id, actor.username, "REJECTED", `Rejected: ${reason}`, "DONE", "IN_PROGRESS");
+  await notifyTaskEvent(updated, actor.username, "REJECTED", reason);
   return { task: updated };
 }
 
@@ -664,7 +666,9 @@ export async function reopenTask(actor: TaskActor, id: string, body: any) {
   const reason = requireReason(body, "Reopen");
   const updated = await applyUpdate(task, { status: "OPEN" }, ["completedAt", "closedAt", "closedBy"]);
   await logActivity(task._id, actor.username, "REOPENED", `Reopened: ${reason}`, "CLOSED", "OPEN");
-  return { task: updated, autoPaused: await pauseForUrgent(updated, actor.username) };
+  const autoPaused = await pauseForUrgent(updated, actor.username);
+  await notifyTaskEvent(updated, actor.username, "REOPENED", reason);
+  return { task: updated, autoPaused };
 }
 
 /* ----------------------------------------------------------------- comments */
@@ -678,6 +682,7 @@ export async function addComment(actor: TaskActor, id: string, body: any) {
   const mentions = handles.length ? [...(await existingUsernames(handles))] : [];
 
   const activity = await TaskActivity.create({ taskId: String(task._id), by: actor.username, type: "COMMENT", text, to: mentions });
+  await notifyTaskEvent(task, actor.username, "COMMENT", text, mentions);
   return { activity: activity.toObject() };
 }
 

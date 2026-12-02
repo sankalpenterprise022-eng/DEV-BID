@@ -32,6 +32,9 @@ const PUSH_TEXT: Record<PushState, string> = {
 const ALERTS = [
   "🆕 Naya task mila",
   "🚨 Urgent task (hamesha, work hours ke bahar bhi)",
+  "✅ Task Done hua (dene wale ko, verify ke liye manager ko bhi)",
+  "❌ Task Reject hua / 🔁 dobara khula (jiska task hai)",
+  "💬 Comment aaya (dene wale + karne wale ko)",
   "⏰ Task 30 min mein due",
   "🔴 Task overdue (assign karne wale / manager ko bhi)",
   "👀 Task 30 min tak nahi dekha",

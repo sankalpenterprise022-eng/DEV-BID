@@ -147,6 +147,7 @@ The exact list is `ALLOWED_TRANSITIONS` in `lib/tasks/types.ts`.
 - Logout removes the device's subscription.
 
 **Instant alerts** (`lib/notify/taskAlerts.ts`)
+- **Done** → assigner (+ manager if it needs verification). **Reject / Reopen** → assignee. **Comment** → assigner, assignee, @mentioned watchers. Sent at once at any hour, not retried, never to the person who acted (`notifyTaskEvent`).
 - **New task** for someone else → push the assignee (during work hours; otherwise the cron sends it when work starts).
 - **Urgent** → push to the assignee immediately (stays on screen until tapped).
 

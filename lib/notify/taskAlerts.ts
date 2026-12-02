@@ -2,7 +2,7 @@ import Task from "@/models/Task";
 import ReminderLog from "@/models/ReminderLog";
 import PushSubscription from "@/models/PushSubscription";
 import { usersCollection } from "@/lib/tasks/permissions";
-import { notify } from "./index";
+import { notify, notifyMany } from "./index";
 import { getTaskSettings, isWorkTime } from "./workHours";
 
 // Task-level alerts shared by the API (instant) and the cron tick (reminders).
@@ -110,6 +110,43 @@ export async function notifyUrgent(task: any, by: string | null, autoPaused: { t
     await markReminded(task._id);
   } catch (e) {
     console.error(`Urgent alert fail (${task?.taskNo}):`, e);
+  }
+}
+
+/**
+ * Someone acted on a task: push the people who must know, right away (any time of day -
+ * nothing retries these). Never the person who did it. Never throws.
+ * DONE: assigner (+ manager if it needs verification). REJECTED / REOPENED: assignee.
+ * COMMENT: assigner + assignee + @mentioned watchers.
+ */
+export async function notifyTaskEvent(
+  task: any, by: string, event: "DONE" | "REJECTED" | "REOPENED" | "COMMENT", text = "", mentions: string[] = []
+) {
+  try {
+    let to: (string | null)[] = [task.assignee];
+    let title = "";
+    let detail = text.length > 150 ? `${text.slice(0, 150)}...` : text;
+    if (event === "DONE") {
+      to = [task.assignedBy, task.requiresVerification ? await managerOf(task.assignee) : null];
+      title = `✅ Done: ${task.title}`;
+      detail = task.requiresVerification ? "Verify ya Reject karo" : "Task close ho gaya";
+    } else if (event === "REJECTED") {
+      title = `❌ Reject hua: ${task.title}`;
+    } else if (event === "REOPENED") {
+      title = `🔁 Dobara khula: ${task.title}`;
+    } else {
+      to = [task.assignedBy, task.assignee, ...mentions.filter((m) => (task.watchers || []).includes(m))];
+      title = `💬 ${by}: ${task.title}`;
+    }
+    await notifyMany(to.filter((u) => u !== by), {
+      title,
+      body: `${task.taskNo} · ${event === "COMMENT" ? "" : `${by} · `}${detail}`,
+      url: taskUrl(task),
+      tag: `${event.toLowerCase()}-${task._id}`,
+      urgent: task.priority === "URGENT" && (event === "REJECTED" || event === "REOPENED"),
+    });
+  } catch (e) {
+    console.error(`${event} alert fail (${task?.taskNo}):`, e);
   }
 }
 
